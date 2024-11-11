@@ -45,6 +45,7 @@ class cHTTPServer(cWithCallbacks):
     o0SSLContext = None,
     n0zTransactionTimeoutInSeconds = zNotProvided,
     n0zIdleTimeoutInSeconds = zNotProvided,
+    nSendDelayPerByteInSeconds = 0,
   ):
     fAssertType("sbzHost", sbzHost, bytes, zNotProvided);
     fAssertType("uzPortNumber", uzPortNumber, int, zNotProvided);
@@ -73,6 +74,7 @@ class cHTTPServer(cWithCallbacks):
       "%s.__oTerminatedLock" % oSelf.__class__.__name__,
       bLocked = True
     );
+    oSelf.nSendDelayPerByteInSeconds = nSendDelayPerByteInSeconds;
     
     oSelf.fAddEvents(
       "connection received",
@@ -145,6 +147,13 @@ class cHTTPServer(cWithCallbacks):
   @property
   def oURL(oSelf):
     return oSelf.foGetURL();
+
+  def fSetSendDelayPerByteInSeconds(oSelf, nSendDelayPerByteInSeconds):
+    # Apply to all new connections from now on:
+    oSelf.nSendDelayPerByteInSeconds = nSendDelayPerByteInSeconds;
+    # Apply to all existing connections:
+    for oConnection in oSelf.__aoConnections:
+      oConnection.nSendDelayPerByteInSeconds = nSendDelayPerByteInSeconds;
   
   def foGetURL(oSelf, sb0Path = None, sb0Query = None, sb0Fragment = None):
     return cURL(
@@ -243,6 +252,8 @@ class cHTTPServer(cWithCallbacks):
   
   @ShowDebugOutput
   def __fHandleNewConnection(oSelf, oConnectionAcceptor, oConnection):
+    # Apply send delay if any.
+    oConnection.nSendDelayPerByteInSeconds = oSelf.nSendDelayPerByteInSeconds;
     oConnection.fAddCallbacks({
       "bytes read": lambda oConnection, sbBytesRead: oSelf.fFireCallbacks(
         "bytes read", oConnection, sbBytesRead,
