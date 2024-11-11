@@ -75,13 +75,21 @@ class cHTTPServer(cWithCallbacks):
     );
     
     oSelf.fAddEvents(
-      "connection from client received",
+      "connection received",
+      
+      "securing connection", "securing connection failed", "connection secured",
+      
       "idle timeout",
+      
       "bytes read", "bytes written",
-      "request error", "request received",
-      "response error", "response sent",
+      
+      "receiving request", "request error", "request received",
+      
+      "sending response", "response error", "response sent",
+      
       "request received and response sent",
-      "connection from client terminated",
+      
+      "connection terminated",
       "terminated"
     );
     
@@ -92,7 +100,29 @@ class cHTTPServer(cWithCallbacks):
       o0SSLContext = o0SSLContext,
       n0zSecureTimeoutInSeconds = oSelf.__n0TransactionTimeoutInSeconds,
     );
-    oSelf.__oConnectionAcceptor.fAddCallback("terminated", oSelf.__HandleTerminatedCallbackFromConnectionAcceptor);
+    oSelf.__oConnectionAcceptor.fAddCallbacks({
+      "connection received": lambda oConnectionAcceptor, oConnection: oSelf.fFireCallbacks(
+        "connection received",
+        oConnection = oConnection,
+      ),
+      "securing connection": lambda oConnectionAcceptor, oConnection, oSSLContext: oSelf.fFireCallbacks(
+        "securing connection",
+        oConnection = oConnection,
+        oSSLContext = oSSLContext, 
+      ),
+      "securing connection failed": lambda oConnectionAcceptor, oConnection, oSSLContext, oException: oSelf.fFireCallbacks(
+        "securing connection failed",
+        oConnection = oConnection,
+        oSSLContext = oSSLContext,
+        oException = oException,
+      ),
+      "connection secured": lambda oConnectionAcceptor, oConnection, oSSLContext: oSelf.fFireCallbacks(
+        "connection secured",
+        oConnection = oConnection,
+        oSSLContext = oSSLContext, 
+      ),
+      "terminated": oSelf.__HandleTerminatedCallbackFromConnectionAcceptor
+    });
   
   @property
   def sbHost(oSelf):
@@ -222,10 +252,15 @@ class cHTTPServer(cWithCallbacks):
       ),
     });
     fShowDebugOutput("New connection %s..." % (oConnection,));
-    oSelf.fFireCallbacks("connection from client received", oConnection);
     oConnection.fAddCallbacks({
+      "receiving request": lambda oConnection: oSelf.fFireCallbacks(
+        "receiving request", oConnection,
+      ),
       "request received": lambda oConnection, oRequest: oSelf.fFireCallbacks(
         "request received", oConnection, oRequest,
+      ),
+      "sending response":lambda oConnection, oResponse: oSelf.fFireCallbacks(
+        "sending response", oConnection, oResponse,
       ),
       "response sent":lambda oConnection, oResponse: oSelf.fFireCallbacks(
         "response sent", oConnection, oResponse,
@@ -262,7 +297,7 @@ class cHTTPServer(cWithCallbacks):
       oSelf.__aoConnections.remove(oConnection);
     finally:
       oSelf.__oPropertyAccessTransactionLock.fRelease();
-    oSelf.fFireCallbacks("connection from client terminated", oConnection);
+    oSelf.fFireCallbacks("connection terminated", oConnection);
     oSelf.__fCheckForTermination();
   
   @ShowDebugOutput
