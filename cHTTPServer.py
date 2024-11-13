@@ -77,21 +77,25 @@ class cHTTPServer(cWithCallbacks):
     oSelf.nSendDelayPerByteInSeconds = nSendDelayPerByteInSeconds;
     
     oSelf.fAddEvents(
-      "connection received",
+      "received connection from client",
+      "terminated connection from client",
       
-      "securing connection", "securing connection failed", "connection secured",
+      "securing connection from client",
+      "securing connection from client failed",
+      "secured connection from client",
       
-      "idle timeout",
+      "idle timeout for connection from client",
       
-      "bytes read", "bytes written",
+      "read bytes", "wrote bytes",
       
-      "receiving request", "request error", "request received",
+      "receiving request from client",
+      "receiving request from client failed",
+      "received request from client",
       
-      "sending response", "response error", "response sent",
+      "sending response to client",
+      "sending response to client failed",
+      "sent response to client",
       
-      "request received and response sent",
-      
-      "connection terminated",
       "terminated"
     );
     
@@ -103,23 +107,23 @@ class cHTTPServer(cWithCallbacks):
       n0zSecureTimeoutInSeconds = oSelf.__n0TransactionTimeoutInSeconds,
     );
     oSelf.__oConnectionAcceptor.fAddCallbacks({
-      "connection received": lambda oConnectionAcceptor, oConnection: oSelf.fFireCallbacks(
-        "connection received",
+      "received connection from client": lambda oConnectionAcceptor, oConnection: oSelf.fFireCallbacks(
+        "received connection from client",
         oConnection = oConnection,
       ),
-      "securing connection": lambda oConnectionAcceptor, oConnection, oSSLContext: oSelf.fFireCallbacks(
-        "securing connection",
+      "securing connection from client": lambda oConnectionAcceptor, oConnection, oSSLContext: oSelf.fFireCallbacks(
+        "securing connection from client",
         oConnection = oConnection,
         oSSLContext = oSSLContext, 
       ),
-      "securing connection failed": lambda oConnectionAcceptor, oConnection, oSSLContext, oException: oSelf.fFireCallbacks(
-        "securing connection failed",
+      "securing connection from client failed": lambda oConnectionAcceptor, oConnection, oSSLContext, oException: oSelf.fFireCallbacks(
+        "securing connection from client failed",
         oConnection = oConnection,
         oSSLContext = oSSLContext,
         oException = oException,
       ),
-      "connection secured": lambda oConnectionAcceptor, oConnection, oSSLContext: oSelf.fFireCallbacks(
-        "connection secured",
+      "secured connection from client": lambda oConnectionAcceptor, oConnection, oSSLContext: oSelf.fFireCallbacks(
+        "secured connection from client",
         oConnection = oConnection,
         oSSLContext = oSSLContext, 
       ),
@@ -253,31 +257,50 @@ class cHTTPServer(cWithCallbacks):
   @ShowDebugOutput
   def __fHandleNewConnection(oSelf, oConnectionAcceptor, oConnection):
     # Apply send delay if any.
+    fShowDebugOutput("New connection %s..." % (oConnection,));
     oConnection.nSendDelayPerByteInSeconds = oSelf.nSendDelayPerByteInSeconds;
     oConnection.fAddCallbacks({
-      "bytes read": lambda oConnection, sbBytesRead: oSelf.fFireCallbacks(
-        "bytes read", oConnection, sbBytesRead,
+      "read bytes": lambda oConnection, sbBytes: oSelf.fFireCallbacks(
+        "read bytes",
+        oConnection = oConnection,
+        sbBytes = sbBytes,
       ),
-      "bytes written": lambda oConnection, sbBytesWritten: oSelf.fFireCallbacks(
-        "bytes written", oConnection, sbBytesWritten,
+      "wrote bytes": lambda oConnection, sbBytes: oSelf.fFireCallbacks(
+        "wrote bytes",
+        oConnection = oConnection,
+        sbBytes = sbBytes,
       ),
-    });
-    fShowDebugOutput("New connection %s..." % (oConnection,));
-    oConnection.fAddCallbacks({
-      "receiving request": lambda oConnection: oSelf.fFireCallbacks(
-        "receiving request", oConnection,
+      "receiving request from client": lambda oConnection: oSelf.fFireCallbacks(
+        "receiving request from client",
+        oConnection = oConnection,
       ),
-      "request received": lambda oConnection, oRequest: oSelf.fFireCallbacks(
-        "request received", oConnection, oRequest,
+      "receiving request from client failed": lambda oConnection, oException: oSelf.fFireCallbacks(
+        "receiving request from client failed",
+        oConnection = oConnection,
+        oException = oException,
       ),
-      "sending response":lambda oConnection, oResponse: oSelf.fFireCallbacks(
-        "sending response", oConnection, oResponse,
+      "received request from client": lambda oConnection, oRequest: oSelf.fFireCallbacks(
+        "received request from client",
+        oConnection = oConnection,
+        oRequest = oRequest,
       ),
-      "response sent":lambda oConnection, oResponse: oSelf.fFireCallbacks(
-        "response sent", oConnection, oResponse,
+      "sending response to client":lambda oConnection, o0Request, oResponse: oSelf.fFireCallbacks(
+        "sending response to client",
+        oConnection = oConnection,
+        o0Request = o0Request,
+        oResponse = oResponse,
       ),
-      "request received and response sent": lambda oConnection, oRequest, oResponse: oSelf.fFireCallbacks(
-        "request received and response sent", oConnection, oRequest, oResponse,
+      "sending response to client failed":lambda oConnection, o0Request, oResponse: oSelf.fFireCallbacks(
+        "sending response to client failed",
+        oConnection = oConnection,
+        o0Request = o0Request,
+        oResponse = oResponse,
+      ),
+      "sent response to client":lambda oConnection, o0Request, oResponse: oSelf.fFireCallbacks(
+        "sent response to client",
+        oConnection = oConnection,
+        o0Request = o0Request,
+        oResponse = oResponse,
       ),
     });
     oSelf.__oPropertyAccessTransactionLock.fAcquire();
@@ -308,7 +331,10 @@ class cHTTPServer(cWithCallbacks):
       oSelf.__aoConnections.remove(oConnection);
     finally:
       oSelf.__oPropertyAccessTransactionLock.fRelease();
-    oSelf.fFireCallbacks("connection terminated", oConnection);
+    oSelf.fFireCallbacks(
+      "terminated connection from client",
+      oConnection = oConnection,
+    );
     oSelf.__fCheckForTermination();
   
   @ShowDebugOutput
@@ -331,7 +357,11 @@ class cHTTPServer(cWithCallbacks):
           break;
         except cTCPIPDataTimeoutException as oException:
           fShowDebugOutput("Wait for request from %s timed out: %s." % (oConnection, oException));
-          oSelf.fFireCallbacks("idle timeout", oConnection);
+          oSelf.fFireCallbacks(
+            "idle timeout for connection from client",
+            oConnection = oConnection,
+            nTimeoutInSeconds = oSelf.__n0IdleTimeoutInSeconds,
+          );
           oConnection.fStop();
           break;
         # At this point we have started a transaction that we MUST end.
@@ -340,23 +370,13 @@ class cHTTPServer(cWithCallbacks):
           fShowDebugOutput("Reading request from %s..." % oConnection);
           try:
             oRequest = oConnection.foReceiveRequest();
-          except cTCPIPConnectionShutdownException as oException:
-            fShowDebugOutput("Shutdown while reading request from %s: %s." % (oConnection, oException));
-            oSelf.fFireCallbacks("request error", oConnection, oException);
-            oConnection.fDisconnect();
-            break;
-          except cTCPIPConnectionDisconnectedException as oException:
-            fShowDebugOutput("Disconnected while reading request from %s: %s." % (oConnection, oException));
-            oSelf.fFireCallbacks("request error", oConnection, oException);
-            break;
-          except cHTTPInvalidMessageException as oException:
-            fShowDebugOutput("Invalid request from %s: %s." % (oConnection, oException));
-            oSelf.fFireCallbacks("request error", oConnection, oException);
-            oConnection.fTerminate();
-            break;
-          except cTCPIPDataTimeoutException as oException:
-            fShowDebugOutput("Reading request from %s timed out: %s." % (oConnection, oException));
-            oSelf.fFireCallbacks("request error", oConnection, oException);
+          except (
+            cTCPIPConnectionShutdownException,
+            cTCPIPConnectionDisconnectedException,
+            cHTTPInvalidMessageException,
+            cTCPIPDataTimeoutException,
+          ) as oException:
+            fShowDebugOutput("Error while receiving request from %s: %s." % (oConnection, oException));
             oConnection.fTerminate();
             break;
           # Have the request handler generate a response to the request object
@@ -378,20 +398,13 @@ class cHTTPServer(cWithCallbacks):
             fShowDebugOutput("Sending response %s to %s..." % (oResponse, oConnection));
             try:
               oConnection.fSendResponse(oResponse);
-            except Exception as oException:
-              if isinstance(oException, cTCPIPConnectionShutdownException):
-                fShowDebugOutput("Connection %s was shut down while sending response %s." % (oConnection, oResponse));
-                if oConnection.bConnected:
-                  fShowDebugOutput("Closing connection because it was shut down...");
-              elif isinstance(oException, cTCPIPConnectionDisconnectedException):
-                fShowDebugOutput("Connection %s was disconnected while sending response %s." % (oConnection, oResponse));
-              elif isinstance(oException, cTCPIPDataTimeoutException):
-                fShowDebugOutput("Sending response to %s timed out." % (oConnection, oException));
-                if oConnection.bConnected:
-                  fShowDebugOutput("Closing connection because of a response timeout...");
-              else:
-                raise;
-              oSelf.fFireCallbacks("response error", oConnection, oException, oRequest, oResponse);
+            except (
+              cTCPIPConnectionShutdownException,
+              cTCPIPConnectionDisconnectedException,
+              cTCPIPDataTimeoutException,
+            ) as oException:
+              fShowDebugOutput("Error while sending response to %s: %s." % (oConnection, oResponse));
+              oConnection.fTerminate();
               break;
             if oSelf.__bStopping:
               if oConnection.bConnected: 
