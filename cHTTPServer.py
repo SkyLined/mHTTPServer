@@ -41,7 +41,8 @@ class cHTTPServer(cWithCallbacks):
   @ShowDebugOutput
   def __init__(oSelf,
     ftxRequestHandler,
-    sbzHost = zNotProvided, uzPortNumber = zNotProvided,
+    sbzHost = zNotProvided,
+    uzPortNumber = zNotProvided,
     o0SSLContext = None,
     n0zTransactionTimeoutInSeconds = zNotProvided,
     n0zIdleTimeoutInSeconds = zNotProvided,
