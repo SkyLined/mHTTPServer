@@ -93,6 +93,8 @@ class cHTTPServer(cWithCallbacks):
       "receiving request from client failed",
       "received request from client",
       
+      "exception in request handler",
+      
       "sending response to client",
       "sending response to client failed",
       "sent response to client",
@@ -370,6 +372,8 @@ class cHTTPServer(cWithCallbacks):
           # Read request, handle errors.
           fShowDebugOutput("Reading request from %s..." % oConnection);
           try:
+            # oConnection will fire events that we propagate, which is why
+            # we do not fire them here.
             oRequest = oConnection.foReceiveRequest();
           except (
             cTCPIPConnectionShutdownException,
@@ -389,6 +393,10 @@ class cHTTPServer(cWithCallbacks):
             ) = oSelf.__ftxRequestHandler(oSelf, oConnection, oRequest);
           except Exception as oException:
             fShowDebugOutput("Error while handling request using %s: %s." % (repr(oSelf.__ftxRequestHandler), repr(oException)));
+            oSelf.fFireCallbacks(
+              "exception in request handler",
+              oException = oException,
+            );
             o0Response = oRequest.foCreateResponse(
               uzStatusCode = 500,
               sbzReasonPhrase = b"Internal Server Error",
@@ -406,6 +414,8 @@ class cHTTPServer(cWithCallbacks):
             # Send response, handle errors
             fShowDebugOutput("Sending response %s to %s..." % (oResponse, oConnection));
             try:
+              # oConnection will fire events that we propagate, which is why
+              # we do not fire them here.
               oConnection.fSendResponse(oResponse);
             except (
               cTCPIPConnectionShutdownException,
@@ -445,6 +455,8 @@ class cHTTPServer(cWithCallbacks):
           n0TimeoutInSeconds = 0,
         );
         try:
+          # oConnection will fire events that we propagate, which is why
+          # we do not fire them here.
           oConnection.fDisconnect();
         finally:
           oConnection.fEndTransaction();
