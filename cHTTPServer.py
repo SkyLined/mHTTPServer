@@ -381,16 +381,24 @@ class cHTTPServer(cWithCallbacks):
             oConnection.fTerminate();
             break;
           # Have the request handler generate a response to the request object
-          (
-            o0Response,
-            bDisconnectAfterOptionallySendingResponse,
-            f0NextConnectionHandler
-          ) = oSelf.__ftxRequestHandler(oSelf, oConnection, oRequest);
+          try:
+            (
+              o0Response,
+              bDisconnectAfterOptionallySendingResponse,
+              f0NextConnectionHandler
+            ) = oSelf.__ftxRequestHandler(oSelf, oConnection, oRequest);
+          except Exception as oException:
+            fShowDebugOutput("Error while handling request using %s: %s." % (repr(oSelf.__ftxRequestHandler), repr(oException)));
+            o0Response = oRequest.foCreateResponse(
+              uzStatusCode = 500,
+              sbzReasonPhrase = b"Internal Server Error",
+            );
+            bDisconnectAfterOptionallySendingResponse = False;
+            f0NextConnectionHandler = None;
           assert o0Response is None or isinstance(o0Response, cHTTPResponse), \
               "The request handler function returned an invalid o0Response: %s" % repr(o0Response);
           assert f0NextConnectionHandler is None or callable(f0NextConnectionHandler), \
               "The request handler function returned an invalid f0NextConnectionHandler: %s" % repr(o0Response);
-          
           if o0Response:
             oResponse = o0Response;
             if oSelf.__bStopping:
