@@ -40,7 +40,8 @@ try:
   
   import os, sys;
   
-  import mHTTPServer;
+  from mHTTPProtocol import cURL;
+  from mHTTPServer import cHTTPServer;
   
   try: # mSSL use is optional
     import mSSL as m0SSL;
@@ -108,7 +109,7 @@ try:
       if m0SSL is not None:
         m0DebugOutput.fEnableDebugOutputForModule(m0SSL);
       # Outputting debug information is slow, so increase the timeout!
-      mHTTPServer.cHTTPServer.n0DefaultTransactionTimeoutInSeconds = 100;
+      cHTTPServer.n0DefaultTransactionTimeoutInSeconds = 100;
     else:
       raise AssertionError("Unknown argument %s" % sArgument);
   assert not bQuick or not bFull, \
@@ -117,9 +118,9 @@ try:
   nEndWaitTimeoutInSeconds = 10;
   sbTestHost = b"localhost";
   
-  oLocalNonSecureURL = mHTTPServer.cURL.foFromBytesString(b"http://%s:28876/local-non-secure" % sbTestHost);
-  oLocalSecureURL = mHTTPServer.cURL.foFromBytesString(b"https://%s:28876/local-secure" % sbTestHost);
-  oLocalBadRequestHandlerURL = mHTTPServer.cURL.foFromBytesString(b"http://%s:28876/local-bad-request-handler" % sbTestHost);
+  oLocalNonSecureURL = cURL.foFromBytesString(b"http://%s:28876/local-non-secure" % sbTestHost);
+  oLocalSecureURL = cURL.foFromBytesString(b"https://%s:28876/local-secure" % sbTestHost);
+  oLocalBadRequestHandlerURL = cURL.foFromBytesString(b"http://%s:28876/local-bad-request-handler" % sbTestHost);
   oConsole.fOutput("\u2500\u2500\u2500\u2500 Creating a cCertificateStore instance ".ljust(160, "\u2500"));
   
   if m0SSL is not None:
