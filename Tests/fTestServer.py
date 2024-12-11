@@ -15,7 +15,6 @@ def ftxRequestHandler(
   oConsole.fOutput("Client<-Server oResponse: ", str(oResponse));
   return (
     oResponse,
-    False, # Do not close connection.
     None, # No next connection handler
   );
 
