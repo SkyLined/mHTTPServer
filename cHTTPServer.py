@@ -359,7 +359,7 @@ class cHTTPServer(cWithCallbacks):
         # Wait for a request if needed and start a transaction, handle errors.
         try:
           fShowDebugOutput("Waiting for request from %s..." % oConnection);
-          oConnection.fWaitUntilBytesAreAvailableForReadingAndStartTransaction(
+          bTransactionStarted = oConnection.fbWaitUntilBytesAreAvailableForReadingAndStartTransaction(
             n0WaitTimeoutInSeconds = oSelf.__n0IdleTimeoutInSeconds,
             n0TransactionTimeoutInSeconds = oSelf.__n0TransactionTimeoutInSeconds,
           );
@@ -369,7 +369,7 @@ class cHTTPServer(cWithCallbacks):
         except cTCPIPConnectionDisconnectedException:
           fShowDebugOutput("Connection %s was disconnected." % oConnection);
           break;
-        except cTCPIPDataTimeoutException as oException:
+        if not bTransactionStarted:
           fShowDebugOutput("Wait for request from %s timed out: %s." % (oConnection, oException));
           oSelf.fFireCallbacks(
             "idle timeout for connection from client",
