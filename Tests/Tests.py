@@ -95,7 +95,7 @@ try:
       assert m0DebugOutput, \
           "m0DebugOutput module is not available";
       # Turn on debugging for various classes, including a few that are not directly exported.
-      import mTCPIPConnection, mHTTPConnection, mHTTPProtocol;
+      import mHTTPConnection, mHTTPProtocol, mHTTPServer, mTCPIPConnection;
       m0DebugOutput.fEnableDebugOutputForModule(mHTTPServer);
       m0DebugOutput.fEnableDebugOutputForModule(mHTTPConnection);
       m0DebugOutput.fEnableDebugOutputForModule(mTCPIPConnection);
