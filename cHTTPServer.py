@@ -399,7 +399,6 @@ class cHTTPServer(cWithCallbacks):
           try:
             (
               o0Response,
-              bDisconnectAfterOptionallySendingResponse,
               f0NextConnectionHandler
             ) = oSelf.__ftxRequestHandler(oSelf, oConnection, oRequest);
           except Exception as oException:
@@ -412,7 +411,6 @@ class cHTTPServer(cWithCallbacks):
               uzStatusCode = 500,
               sbzReasonPhrase = b"Internal Server Error",
             );
-            bDisconnectAfterOptionallySendingResponse = False;
             f0NextConnectionHandler = None;
           assert o0Response is None or isinstance(o0Response, cHTTPResponse), \
               "The request handler function returned an invalid o0Response: %s" % repr(o0Response);
@@ -436,17 +434,23 @@ class cHTTPServer(cWithCallbacks):
               fShowDebugOutput("Error while sending response to %s: %s." % (oConnection, oResponse));
               oConnection.fTerminate();
               break;
-            if oSelf.__bStopping:
-              if oConnection.bConnected: 
+            if oConnection.bConnected: 
+              if oSelf.__bStopping:
                 fShowDebugOutput("Closing connection to stop server...");
-              break;
-            if bDisconnectAfterOptionallySendingResponse:
-              fShowDebugOutput("Closing connection per request handler...");
-              break;
+                break;
+              if oRequest.sbVersion != "HTTP/1.1":
+                fShowDebugOutput("Closing connection per request version %s..." % repr(oRequest.sbVersion)[1:]);
+                break;
+              if oResponse.sbVersion != "HTTP/1.1":
+                fShowDebugOutput("Closing connection per response version %s..." % repr(oResponse.sbVersion)[1:]);
+                break;
+              if oRequest.fbContainsConnectionCloseHeader():
+                fShowDebugOutput("Closing connection per request header...");
+                break;
+              if oResponse.fbContainsConnectionCloseHeader():
+                fShowDebugOutput("Closing connection per response header...");
+                break;
           else:
-            # (None, False, None) makes no sense:
-            assert bDisconnectAfterOptionallySendingResponse, \
-                "Request handler did not tell us what to do.";
             if oConnection.bConnected: 
               fShowDebugOutput("Closing connection without response per request handler...");
             break;
