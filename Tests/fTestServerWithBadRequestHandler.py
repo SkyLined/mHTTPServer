@@ -10,8 +10,16 @@ def ftxBadRequestHandler(
 ):
   global guRequestsReceived;
   guRequestsReceived += 1;
-  oConsole.fOutput("* Throwing an exception from within the request handler...");
-  raise Exception();
+  if guRequestsReceived == 1:
+    oConsole.fOutput("* Throwing an exception from within the request handler...");
+    raise Exception();
+  elif guRequestsReceived == 2:
+    oConsole.fOutput("* Throwing an exception by returning wrong type...");
+    return 1;
+  elif guRequestsReceived == 3:
+    oConsole.fOutput("* Throwing an exception by returning wrong number of elements in tuple...");
+    return (1, 2, 3);
+
 
 def fTestServerWithBadRequestHandler(
   oServerURL,
@@ -42,6 +50,8 @@ def fTestServerWithBadRequestHandler(
   assert guRequestsReceived == 1, \
       "The server was expected to have received 1 request, but got %d instead" % guRequestsReceived;
   oConsole.fOutput("──── Making a second test request to %s... " % oServerURL, sPadding = "─");
+  fMakeRequestAndAssertHTTP500();
+  oConsole.fOutput("──── Making a third test request to %s... " % oServerURL, sPadding = "─");
   fMakeRequestAndAssertHTTP500();
   oConsole.fOutput("──── Stopping the cHTTPServer instance at %s... " % oServerURL, sPadding = "─");
   oHTTPServer.fStop();
