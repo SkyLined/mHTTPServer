@@ -13,19 +13,29 @@ except ModuleNotFoundError as oException:
     raise;
   m0SSL = None;
 
-from mHTTPConnection import cHTTPConnectionAcceptor, cHTTPResponse, cURL;
-from mMultiThreading import cLock, cThread, cWithCallbacks;
-from mNotProvided import \
-    fAssertType, \
-    fxGetFirstProvidedValue, \
-    zNotProvided;
-
-from .mExceptions import \
-    acExceptions, \
-    cHTTPInvalidMessageException, \
-    cTCPIPConnectionDisconnectedException, \
-    cTCPIPConnectionShutdownException, \
-    cTCPIPDataTimeoutException;
+from mHTTPConnection import (
+  cHTTPConnectionAcceptor,
+);
+from mHTTPProtocol import (
+  cHTTPInvalidMessageException,
+  cHTTPResponse,
+  cURL,
+);
+from mMultiThreading import (
+  cLock,
+  cThread,
+  cWithCallbacks,
+);
+from mNotProvided import (
+  fAssertType, 
+  fxGetFirstProvidedValue, 
+  zNotProvided,
+);
+from mTCPIPConnection import (
+  cTCPIPConnectionDisconnectedException,
+  cTCPIPConnectionShutdownException,
+  cTCPIPDataTimeoutException,
+);
 
 # To turn access to data store in multiple variables into a single transaction, we will create locks.
 # These locks should only ever be locked for a short time; if it is locked for too long, it is considered a "deadlock"
@@ -488,6 +498,3 @@ class cHTTPServer(cWithCallbacks):
   
   def __str__(oSelf):
     return "%s#%X{%s}" % (oSelf.__class__.__name__, id(oSelf), ", ".join(oSelf.fasGetDetails()));
-
-for cException in acExceptions:
-  setattr(cHTTPServer, cException.__name__, cException);
