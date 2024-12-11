@@ -303,11 +303,12 @@ class cHTTPServer(cWithCallbacks):
         o0Request = o0Request,
         oResponse = oResponse,
       ),
-      "sending response to client failed":lambda oConnection, o0Request, oResponse: oSelf.fFireCallbacks(
+      "sending response to client failed":lambda oConnection, o0Request, oResponse, oException: oSelf.fFireCallbacks(
         "sending response to client failed",
         oConnection = oConnection,
         o0Request = o0Request,
         oResponse = oResponse,
+        oException = oException,
       ),
       "sent response to client":lambda oConnection, o0Request, oResponse: oSelf.fFireCallbacks(
         "sent response to client",
