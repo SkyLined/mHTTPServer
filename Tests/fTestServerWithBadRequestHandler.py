@@ -35,6 +35,20 @@ def fTestServerWithBadRequestHandler(
   oConsole.fOutput("──── Creating a cHTTPServer instance at %s... " % oServerURL, sPadding = "─");
   oHTTPServer = cHTTPServer(ftxBadRequestHandler, oServerURL.sbHost, oServerURL.uPortNumber, o0ServerSideSSLContext);
   if f0LogEvents: f0LogEvents(oHTTPServer, "oHTTPServer");
+  for sEventName in oHTTPServer.fasGetEventNames():
+    (lambda sEventName: oHTTPServer.fAddCallback(
+      sEventName,
+      lambda oEventSource, **dxArguments: oConsole.fOutput(
+        "*** %s %s: %s" % (
+          oEventSource,
+          sEventName,
+          ", ".join(
+            "%s=%s" % (sArgumentName, str(xArgumentValue))
+            for (sArgumentName, xArgumentValue) in dxArguments.items()
+          )
+        )
+      ),
+    ))(sEventName);
   sServerURL = str(oServerURL.sbAbsolute, "ascii", "strict");
 
   def fMakeRequestAndAssertHTTP500():

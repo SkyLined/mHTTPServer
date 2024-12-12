@@ -355,6 +355,7 @@ class cHTTPServer(cWithCallbacks):
   def __fConnectionThread(oSelf, oConnection):
     oThread = cThread.foGetCurrent();
     try:
+      f0NextConnectionHandler = None;
       while not oSelf.__bStopping:
         # Wait for a request if needed and start a transaction, handle errors.
         try:
@@ -370,13 +371,12 @@ class cHTTPServer(cWithCallbacks):
           fShowDebugOutput("Connection %s was disconnected." % oConnection);
           break;
         if not bTransactionStarted:
-          fShowDebugOutput("Wait for request from %s timed out: %s." % (oConnection, oException));
+          fShowDebugOutput("Wait for request from %s timed out." % (oConnection,));
           oSelf.fFireCallbacks(
             "idle timeout for connection from client",
             oConnection = oConnection,
             nTimeoutInSeconds = oSelf.__n0IdleTimeoutInSeconds,
           );
-          oConnection.fStop();
           break;
         # At this point we have started a transaction that we MUST end.
         try:
@@ -393,7 +393,6 @@ class cHTTPServer(cWithCallbacks):
             cTCPIPDataTimeoutException,
           ) as oException:
             fShowDebugOutput("Error while receiving request from %s: %s." % (oConnection, oException));
-            oConnection.fTerminate();
             break;
           # Have the request handler generate a response to the request object
           try:
@@ -411,72 +410,59 @@ class cHTTPServer(cWithCallbacks):
               uzStatusCode = 500,
               sbzReasonPhrase = b"Internal Server Error",
             );
-            f0NextConnectionHandler = None;
-          assert o0Response is None or isinstance(o0Response, cHTTPResponse), \
+          if not o0Response:
+            fShowDebugOutput("Not sending a response and stopping handling of requests, as instructed by the request handler.");
+            break;
+          oResponse = o0Response;
+          assert isinstance(oResponse, cHTTPResponse), \
               "The request handler function returned an invalid o0Response: %s" % repr(o0Response);
           assert f0NextConnectionHandler is None or callable(f0NextConnectionHandler), \
               "The request handler function returned an invalid f0NextConnectionHandler: %s" % repr(o0Response);
-          if o0Response:
-            oResponse = o0Response;
-            if oSelf.__bStopping:
-              oResponse.oHeaders.fbReplaceHeadersForNameAndValue(b"Connection", b"Close");
-            # Send response, handle errors
-            fShowDebugOutput("Sending response %s to %s..." % (oResponse, oConnection));
-            try:
-              # oConnection will fire events that we propagate, which is why
-              # we do not fire them here.
-              oConnection.fSendResponse(oResponse);
-            except (
-              cTCPIPConnectionShutdownException,
-              cTCPIPConnectionDisconnectedException,
-              cTCPIPDataTimeoutException,
-            ) as oException:
-              fShowDebugOutput("Error while sending response to %s: %s." % (oConnection, oResponse));
-              oConnection.fTerminate();
-              break;
-            if oConnection.bConnected: 
-              if oSelf.__bStopping:
-                fShowDebugOutput("Closing connection to stop server...");
-                break;
-              if oRequest.sbVersion != "HTTP/1.1":
-                fShowDebugOutput("Closing connection per request version %s..." % repr(oRequest.sbVersion)[1:]);
-                break;
-              if oResponse.sbVersion != "HTTP/1.1":
-                fShowDebugOutput("Closing connection per response version %s..." % repr(oResponse.sbVersion)[1:]);
-                break;
-              if oRequest.fbContainsConnectionCloseHeader():
-                fShowDebugOutput("Closing connection per request header...");
-                break;
-              if oResponse.fbContainsConnectionCloseHeader():
-                fShowDebugOutput("Closing connection per response header...");
-                break;
-          else:
-            if oConnection.bConnected: 
-              fShowDebugOutput("Closing connection without response per request handler...");
+          if oSelf.__bStopping:
+            oResponse.oHeaders.fbReplaceHeadersForNameAndValue(b"Connection", b"Close");
+          # Send response, handle errors
+          fShowDebugOutput("Sending response %s to %s..." % (oResponse, oConnection));
+          try:
+            oConnection.fSendResponse(oResponse);
+          except (
+            cTCPIPConnectionShutdownException,
+            cTCPIPConnectionDisconnectedException,
+            cTCPIPDataTimeoutException,
+          ) as oException:
+            fShowDebugOutput("@@@ Error while sending response to %s: %s." % (oConnection, oException));
+            break;
+          fShowDebugOutput("@@@@ Sent response %s to %s..." % (oResponse, oConnection));
+          if oRequest.sbVersion != b"HTTP/1.1":
+            fShowDebugOutput("Closing connection per request version %s..." % repr(oRequest.sbVersion)[1:]);
+            oConnection.fDisconnect();
+            break;
+          if oResponse.sbVersion != b"HTTP/1.1":
+            fShowDebugOutput("Closing connection per response version %s..." % repr(oResponse.sbVersion)[1:]);
+            oConnection.fDisconnect();
+            break;
+          if oRequest.fbContainsConnectionCloseHeader():
+            fShowDebugOutput("Closing connection per request header...");
+            oConnection.fDisconnect();
+            break;
+          if oResponse.fbContainsConnectionCloseHeader():
+            fShowDebugOutput("Closing connection per response header...");
+            oConnection.fDisconnect();
+            break;
+          if f0NextConnectionHandler:
             break;
         finally:
-          # End the transaction
-          oConnection.fEndTransaction();
-        if f0NextConnectionHandler:
-          fShowDebugOutput("Stopped handling requests at the request of the request handler");
-          fShowDebugOutput("Passing the connection to the next connection handler.");
-          f0NextConnectionHandler(oConnection);
-          if oConnection.bConnected: 
-            fShowDebugOutput("Closing connection because the next connection handler is finished...");
-          break;
+          # End the transaction unless there is a next connection handler
+          # This means the connection will not become available for reuse
+          # if there is a next connection handler. The next connection
+          # handler must make sure the transaction is not ended until
+          # it is done and the connection is closed (or can be reused).
+          if not f0NextConnectionHandler:
+            oConnection.fEndTransaction();
+      if f0NextConnectionHandler:
+        fShowDebugOutput("Executing the next connection handler.");
+        f0NextConnectionHandler(oConnection);
     finally:
-      try:
-        oConnection.fStartTransaction(
-          n0TimeoutInSeconds = 0,
-        );
-        try:
-          # oConnection will fire events that we propagate, which is why
-          # we do not fire them here.
-          oConnection.fDisconnect();
-        finally:
-          oConnection.fEndTransaction();
-      except cTCPIPConnectionDisconnectedException:
-        pass;
+      oConnection.fTerminate(); 
       oSelf.__oPropertyAccessTransactionLock.fAcquire();
       try:
         oSelf.__aoConnectionThreads.remove(oThread);
