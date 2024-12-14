@@ -95,17 +95,14 @@ try:
       assert m0DebugOutput, \
           "m0DebugOutput module is not available";
       # Turn on debugging for various classes, including a few that are not directly exported.
-      import mHTTPConnection, mHTTPProtocol, mHTTPServer, mTCPIPConnection;
+      import mHTTPConnection, mHTTPServer, mTCPIPConnection;
       m0DebugOutput.fEnableDebugOutputForModule(mHTTPServer);
       m0DebugOutput.fEnableDebugOutputForModule(mHTTPConnection);
       m0DebugOutput.fEnableDebugOutputForModule(mTCPIPConnection);
-      # Having everything from mHTTPProtocol output debug messages may be a bit too verbose, so
-      # I've disabled output from the HTTP header classes to keep it reasonably clean.
-      # m0DebugOutput.fEnableDebugOutputForClass(mHTTPProtocol.cHTTPHeader);
-      # m0DebugOutput.fEnableDebugOutputForClass(mHTTPProtocol.cHTTPHeaders);
-      m0DebugOutput.fEnableDebugOutputForClass(mHTTPProtocol.cHTTPRequest);
-      m0DebugOutput.fEnableDebugOutputForClass(mHTTPProtocol.cHTTPResponse);
-      m0DebugOutput.fEnableDebugOutputForClass(mHTTPProtocol.iHTTPMessage);
+      from mHTTPProtocol import cHTTPRequest, cHTTPResponse, iHTTPMessage;
+      m0DebugOutput.fEnableDebugOutputForClass(cHTTPRequest);
+      m0DebugOutput.fEnableDebugOutputForClass(cHTTPResponse);
+      m0DebugOutput.fEnableDebugOutputForClass(iHTTPMessage);
       if m0SSL is not None:
         m0DebugOutput.fEnableDebugOutputForModule(m0SSL);
       # Outputting debug information is slow, so increase the timeout!
