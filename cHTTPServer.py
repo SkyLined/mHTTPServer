@@ -429,9 +429,9 @@ class cHTTPServer(cWithCallbacks):
             cTCPIPConnectionDisconnectedException,
             cTCPIPDataTimeoutException,
           ) as oException:
-            fShowDebugOutput("@@@ Error while sending response to %s: %s." % (oConnection, oException));
+            fShowDebugOutput("Error while sending response to %s: %s." % (oConnection, oException));
             break;
-          fShowDebugOutput("@@@@ Sent response %s to %s..." % (oResponse, oConnection));
+          fShowDebugOutput("Sent response %s to %s..." % (oResponse, oConnection));
           if oRequest.sbVersion != b"HTTP/1.1":
             fShowDebugOutput("Closing connection per request version %s..." % repr(oRequest.sbVersion)[1:]);
             oConnection.fDisconnect();
