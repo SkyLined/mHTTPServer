@@ -14,11 +14,11 @@ except ModuleNotFoundError as oException:
   m0SSL = None;
 
 from mHTTPConnection import (
-  cHTTPConnectionAcceptor,
+  cConnectionAcceptor,
 );
 from mHTTPProtocol import (
-  cHTTPInvalidMessageException,
-  cHTTPResponse,
+  cInvalidMessageException,
+  cResponse,
   cURL,
 );
 from mMultiThreading import (
@@ -42,21 +42,23 @@ from mTCPIPConnection import (
 # bug, where "too long" is defined by the following value:
 gnDeadlockTimeoutInSeconds = 1; # We're not doing anything time consuming, so this should suffice.
 
-class cHTTPServer(cWithCallbacks):
+class cServer(cWithCallbacks):
   bSSLIsSupported = m0SSL is not None;
   n0DefaultTransactionTimeoutInSeconds = 10;
   n0DefaultIdleTimeoutInSeconds = 60;
-  sbDefaultHost = cHTTPConnectionAcceptor.sbDefaultHost;
+  sbDefaultHost = cConnectionAcceptor.sbDefaultHost;
   
   @ShowDebugOutput
   def __init__(oSelf,
     ftxRequestHandler,
+    *,
     sbzHost = zNotProvided,
     uzPortNumber = zNotProvided,
     o0SSLContext = None,
     n0zTransactionTimeoutInSeconds = zNotProvided,
     n0zIdleTimeoutInSeconds = zNotProvided,
     nSendDelayPerByteInSeconds = 0,
+    bRaiseExceptionsInRequestHandler = False,
   ):
     fAssertType("sbzHost", sbzHost, bytes, zNotProvided);
     fAssertType("uzPortNumber", uzPortNumber, int, zNotProvided);
@@ -86,6 +88,7 @@ class cHTTPServer(cWithCallbacks):
       bLocked = True
     );
     oSelf.nSendDelayPerByteInSeconds = nSendDelayPerByteInSeconds;
+    oSelf.bRaiseExceptionsInRequestHandler = bRaiseExceptionsInRequestHandler;
     
     oSelf.fAddEvents(
       "received connection from client",
@@ -112,7 +115,7 @@ class cHTTPServer(cWithCallbacks):
       "terminated"
     );
     
-    oSelf.__oConnectionAcceptor = cHTTPConnectionAcceptor(
+    oSelf.__oConnectionAcceptor = cConnectionAcceptor(
       fNewConnectionHandler = oSelf.__fHandleNewConnection,
       sbzHost = sbzHost,
       uzPortNumber = uzPortNumber,
@@ -389,7 +392,7 @@ class cHTTPServer(cWithCallbacks):
           except (
             cTCPIPConnectionShutdownException,
             cTCPIPConnectionDisconnectedException,
-            cHTTPInvalidMessageException,
+            cInvalidMessageException,
             cTCPIPDataTimeoutException,
           ) as oException:
             fShowDebugOutput("Error while receiving request from %s: %s." % (oConnection, oException));
@@ -408,20 +411,25 @@ class cHTTPServer(cWithCallbacks):
             );
             o0Response = oRequest.foCreateResponse(
               uzStatusCode = 500,
-              sbzReasonPhrase = b"Internal Server Error",
+              sb0Body = b"Internal Server Error",
+              bSetContentLengthHeader = True,
             );
+            bRaiseException = oSelf.bRaiseExceptionsInRequestHandler;
+          else:
+            bRaiseException = False;
           if not o0Response:
             fShowDebugOutput("Not sending a response and stopping handling of requests, as instructed by the request handler.");
             break;
           oResponse = o0Response;
-          assert isinstance(oResponse, cHTTPResponse), \
+          assert isinstance(oResponse, cResponse), \
               "The request handler function returned an invalid o0Response: %s" % repr(o0Response);
           assert f0NextConnectionHandler is None or callable(f0NextConnectionHandler), \
               "The request handler function returned an invalid f0NextConnectionHandler: %s" % repr(o0Response);
           if oSelf.__bStopping:
-            oResponse.oHeaders.fbReplaceHeadersForNameAndValue(b"Connection", b"Close");
+            oResponse.oHeaders.foReplaceOrAddUniqueNameAndValue(b"Connection", b"Close");
           # Send response, handle errors
           fShowDebugOutput("Sending response %s to %s..." % (oResponse, oConnection));
+          bEndLoop = f0NextConnectionHandler is not None;
           try:
             oConnection.fSendResponse(oResponse);
           except (
@@ -430,25 +438,28 @@ class cHTTPServer(cWithCallbacks):
             cTCPIPDataTimeoutException,
           ) as oException:
             fShowDebugOutput("Error while sending response to %s: %s." % (oConnection, oException));
-            break;
-          fShowDebugOutput("Sent response %s to %s..." % (oResponse, oConnection));
-          if oRequest.sbVersion != b"HTTP/1.1":
-            fShowDebugOutput("Closing connection per request version %s..." % repr(oRequest.sbVersion)[1:]);
-            oConnection.fDisconnect();
-            break;
-          if oResponse.sbVersion != b"HTTP/1.1":
-            fShowDebugOutput("Closing connection per response version %s..." % repr(oResponse.sbVersion)[1:]);
-            oConnection.fDisconnect();
-            break;
-          if oRequest.fbContainsConnectionCloseHeader():
-            fShowDebugOutput("Closing connection per request header...");
-            oConnection.fDisconnect();
-            break;
-          if oResponse.fbContainsConnectionCloseHeader():
-            fShowDebugOutput("Closing connection per response header...");
-            oConnection.fDisconnect();
-            break;
-          if f0NextConnectionHandler:
+            bEndLoop = True;
+          else:
+            fShowDebugOutput("Sent response %s to %s..." % (oResponse, oConnection));
+            if oRequest.sbVersion != b"HTTP/1.1":
+              fShowDebugOutput("Closing connection per request version %s..." % repr(oRequest.sbVersion)[1:]);
+              oConnection.fDisconnect();
+              bEndLoop = True;
+            elif oResponse.sbVersion != b"HTTP/1.1":
+              fShowDebugOutput("Closing connection per response version %s..." % repr(oResponse.sbVersion)[1:]);
+              oConnection.fDisconnect();
+              bEndLoop = True;
+            elif oRequest.fbHasConnectionCloseHeader():
+              fShowDebugOutput("Closing connection per request header...");
+              oConnection.fDisconnect();
+              bEndLoop = True;
+            elif oResponse.fbHasConnectionCloseHeader():
+              fShowDebugOutput("Closing connection per response header...");
+              oConnection.fDisconnect();
+              bEndLoop = True;
+          if bRaiseException:
+            raise;
+          elif bEndLoop:
             break;
         finally:
           # End the transaction unless there is a next connection handler

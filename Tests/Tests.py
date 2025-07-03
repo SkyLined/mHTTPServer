@@ -1,4 +1,4 @@
-import os, sys;
+import os, sys, threading;
 sModulePath = os.path.dirname(__file__);
 sys.path = [sModulePath] + [sPath for sPath in sys.path if sPath.lower() != sModulePath.lower()];
 
@@ -41,7 +41,7 @@ try:
   import os, sys;
   
   from mHTTPProtocol import cURL;
-  from mHTTPServer import cHTTPServer;
+  from mHTTPServer import cServer;
   
   try: # mSSL use is optional
     import mSSL as m0SSL;
@@ -66,14 +66,24 @@ try:
     else:
       oConsole.fOutput(OVERWRITE_FILE, " * ", sFileOrFolderPath, " => %d bytes." % len(s0NewContent));
   
+  oEventLock = threading.Lock();
   def fLogEvents(oWithCallbacks, sWithCallbacks = None):
     def fAddCallback(sEventName):
       def fOutputEventDetails(oWithCallbacks, *txArguments, **dxArguments):
-        oConsole.fOutput(sWithCallbacks or str(oWithCallbacks), " => ", repr(sEventName));
-        for xValue in txArguments:
-          oConsole.fOutput("  ", str(xValue));
-        for (sName, xValue) in dxArguments.items():
-          oConsole.fOutput("  ", sName, " = ", str(xValue));
+        oEventLock.acquire();
+        try:
+          oConsole.fOutput("┬─event: ", sWithCallbacks or str(oWithCallbacks), " => ", repr(sEventName));
+          asArguments = [];
+          for xValue in txArguments:
+            asArguments.append(repr(xValue));
+          for (sName, xValue) in dxArguments.items():
+            asArguments.append(f"{repr(sName)} = {repr(xValue)}");
+          for sArgument in asArguments[:-1]:
+            oConsole.fOutput("├─", sArgument);
+          for sArgument in asArguments[-1:]:
+            oConsole.fOutput("└─", sArgument);
+        finally:
+          oEventLock.release();
       
       oWithCallbacks.fAddCallback(sEventName, fOutputEventDetails);
     
@@ -89,7 +99,7 @@ try:
       bQuick = True;
     elif sArgument == "--full": 
       bFull = True;
-    elif sArgument == "--events":
+    elif sArgument in ["--events", "--log-events"]:
       f0LogEvents = fLogEvents;
     elif sArgument == "--debug":
       assert m0DebugOutput, \
@@ -99,14 +109,15 @@ try:
       m0DebugOutput.fEnableDebugOutputForModule(mHTTPServer);
       m0DebugOutput.fEnableDebugOutputForModule(mHTTPConnection);
       m0DebugOutput.fEnableDebugOutputForModule(mTCPIPConnection);
-      from mHTTPProtocol import cHTTPRequest, cHTTPResponse, iHTTPMessage;
-      m0DebugOutput.fEnableDebugOutputForClass(cHTTPRequest);
-      m0DebugOutput.fEnableDebugOutputForClass(cHTTPResponse);
-      m0DebugOutput.fEnableDebugOutputForClass(iHTTPMessage);
+      from mHTTPProtocol import cRequest, cResponse;
+      m0DebugOutput.fEnableDebugOutputForClass(cRequest);
+      m0DebugOutput.fEnableDebugOutputForClass(cResponse);
+      from mHTTPProtocol.iMessage import iMessage;
+      m0DebugOutput.fEnableDebugOutputForClass(iMessage);
       if m0SSL is not None:
         m0DebugOutput.fEnableDebugOutputForModule(m0SSL);
       # Outputting debug information is slow, so increase the timeout!
-      cHTTPServer.n0DefaultTransactionTimeoutInSeconds = 100;
+      cServer.n0DefaultTransactionTimeoutInSeconds = 100;
     else:
       raise AssertionError("Unknown argument %s" % sArgument);
   assert not bQuick or not bFull, \

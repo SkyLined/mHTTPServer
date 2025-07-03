@@ -1,6 +1,6 @@
 import urllib.request;
 
-from mHTTPServer import cHTTPServer;
+from mHTTPServer import cServer;
 from mConsole import oConsole;
 
 def ftxRequestHandler(
@@ -11,7 +11,10 @@ def ftxRequestHandler(
   global guRequestsReceived;
   guRequestsReceived += 1;
   oConsole.fOutput("Client->Server oRequest: ", str(oRequest));
-  oResponse = oConnection.foCreateResponse(s0Data = "Hello, world!");
+  oResponse = oRequest.foCreateResponse(
+    sb0Body = b"Hello, world!",
+    bSetContentLengthHeader = True,
+  );
   oConsole.fOutput("Client<-Server oResponse: ", str(oResponse));
   return (
     oResponse,
@@ -44,8 +47,14 @@ def fTestServer(
     o0ServerSideSSLContext = None;
     o0ClientSidePythonSSLContextWithCheckHost = None;
   
-  oConsole.fOutput("──── Creating a cHTTPServer instance at %s... " % oServerURL, sPadding = "─");
-  oHTTPServer = cHTTPServer(ftxRequestHandler, oServerURL.sbHost, oServerURL.uPortNumber, o0ServerSideSSLContext);
+  oConsole.fOutput("──── Creating a cServer instance at %s... " % oServerURL, sPadding = "─");
+  oHTTPServer = cServer(
+    ftxRequestHandler,
+    sbzHost = oServerURL.sbHost,
+    uzPortNumber = oServerURL.uPortNumber,
+    o0SSLContext = o0ServerSideSSLContext,
+    bRaiseExceptionsInRequestHandler = True,
+  );
   if f0LogEvents: f0LogEvents(oHTTPServer, "oHTTPServer");
   for sEventName in oHTTPServer.fasGetEventNames():
     (lambda sEventName: oHTTPServer.fAddCallback(
@@ -73,7 +82,7 @@ def fTestServer(
   assert guRequestsReceived == 2, \
       "The server was expected to have received 2 requests, but got %d instead" % guRequestsReceived;
   
-  oConsole.fOutput("──── Stopping the cHTTPServer instance at %s... " % oServerURL, sPadding = "─");
+  oConsole.fOutput("──── Stopping the cServer instance at %s... " % oServerURL, sPadding = "─");
   oHTTPServer.fStop();
   assert oHTTPServer.fbWait(nEndWaitTimeoutInSeconds), \
-      "cHTTPServer instance did not stop in time";
+      "cServer instance did not stop in time";

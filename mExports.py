@@ -1,5 +1,5 @@
-from .cHTTPServer import cHTTPServer;
+from .cServer import cServer;
 
 __all__ = [
-  "cHTTPServer",
+  "cServer",
 ];

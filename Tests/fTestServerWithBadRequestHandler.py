@@ -1,6 +1,6 @@
 import urllib.request;
 
-from mHTTPServer import cHTTPServer;
+from mHTTPServer import cServer;
 from mConsole import oConsole;
 
 def ftxBadRequestHandler(
@@ -32,8 +32,15 @@ def fTestServerWithBadRequestHandler(
       "Cannot test with a secure server (%s)!" % oServerURL;
   o0ServerSideSSLContext = None;
   o0ClientSidePythonSSLContextWithCheckHost = None;
-  oConsole.fOutput("──── Creating a cHTTPServer instance at %s... " % oServerURL, sPadding = "─");
-  oHTTPServer = cHTTPServer(ftxBadRequestHandler, oServerURL.sbHost, oServerURL.uPortNumber, o0ServerSideSSLContext);
+  oConsole.fOutput("──── Creating a cServer instance at %s... " % oServerURL, sPadding = "─");
+  oHTTPServer = cServer(
+    ftxBadRequestHandler,
+    sbzHost = oServerURL.sbHost,
+    uzPortNumber = oServerURL.uPortNumber,
+    o0SSLContext = o0ServerSideSSLContext,
+    # We're testing if the server handles these, so don't ask it to throw them.
+    bRaiseExceptionsInRequestHandler = False,
+  );
   if f0LogEvents: f0LogEvents(oHTTPServer, "oHTTPServer");
   for sEventName in oHTTPServer.fasGetEventNames():
     (lambda sEventName: oHTTPServer.fAddCallback(
@@ -67,7 +74,7 @@ def fTestServerWithBadRequestHandler(
   fMakeRequestAndAssertHTTP500();
   oConsole.fOutput("──── Making a third test request to %s... " % oServerURL, sPadding = "─");
   fMakeRequestAndAssertHTTP500();
-  oConsole.fOutput("──── Stopping the cHTTPServer instance at %s... " % oServerURL, sPadding = "─");
+  oConsole.fOutput("──── Stopping the cServer instance at %s... " % oServerURL, sPadding = "─");
   oHTTPServer.fStop();
   assert oHTTPServer.fbWait(nEndWaitTimeoutInSeconds), \
-      "cHTTPServer instance did not stop in time";
+      "cServer instance did not stop in time";
