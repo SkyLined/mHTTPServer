@@ -51,7 +51,8 @@ try:
     m0SSL = None;
   
   from fTestServer import fTestServer;
-  from fTestServerWithBadRequestHandler import fTestServerWithBadRequestHandler;
+  from fTestServerWithBadRequestHandler import fTestRequestHandlerExceptions, fTestServerWithBadRequestHandler;
+  fTestRequestHandlerExceptions();
   
   HEADER = 0xFF0A;
   DELETE_FILE = 0xFF0C;

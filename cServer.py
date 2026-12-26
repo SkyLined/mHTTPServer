@@ -414,9 +414,9 @@ class cServer(cWithCallbacks):
               sb0Body = b"Internal Server Error",
               bSetContentLengthHeader = True,
             );
-            bRaiseException = oSelf.bRaiseExceptionsInRequestHandler;
+            o0ExceptionToRaise = oException if oSelf.bRaiseExceptionsInRequestHandler else None;
           else:
-            bRaiseException = False;
+            o0ExceptionToRaise = None;
           if not o0Response:
             fShowDebugOutput("Not sending a response and stopping handling of requests, as instructed by the request handler.");
             break;
@@ -457,8 +457,8 @@ class cServer(cWithCallbacks):
               fShowDebugOutput("Closing connection per response header...");
               oConnection.fDisconnect();
               bEndLoop = True;
-          if bRaiseException:
-            raise;
+          if o0ExceptionToRaise is not None:
+            raise o0ExceptionToRaise;
           elif bEndLoop:
             break;
         finally:

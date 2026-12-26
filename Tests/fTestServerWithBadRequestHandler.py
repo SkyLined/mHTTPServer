@@ -1,7 +1,102 @@
-import urllib.request;
+import http.client, threading, urllib.request;
+from unittest.mock import MagicMock, patch;
 
+from mHTTPProtocol import cRequest;
 from mHTTPServer import cServer;
 from mConsole import oConsole;
+from mMultiThreading import cThread;
+from mTCPIPConnection import cTCPIPConnectionDisconnectedException;
+
+def fTestRequestHandlerExceptions():
+  for (bRaiseExceptions, bFailSending) in ((False, False), (True, False), (True, True)):
+    oError = ValueError("request handler failed");
+    aoCallbackExceptions = [];
+    def ftxRaise(oServer, oConnection, oRequest):
+      raise oError;
+    oServer = cServer(
+      ftxRaise,
+      sbzHost = b"127.0.0.1",
+      uzPortNumber = 0,
+      bRaiseExceptionsInRequestHandler = bRaiseExceptions,
+    );
+    try:
+      oServer.fAddCallback(
+        "exception in request handler",
+        lambda oSender, *, oException: aoCallbackExceptions.append(oException),
+      );
+      oConnection = MagicMock();
+      oConnection.fbWaitUntilBytesAreAvailableForReadingAndStartTransaction.return_value = True;
+      oConnection.foReceiveRequest.return_value = cRequest(sbURL = b"/", sbzVersion = b"HTTP/1.0");
+      if bFailSending:
+        oConnection.fSendResponse.side_effect = cTCPIPConnectionDisconnectedException("disconnected while sending");
+      oThread = object();
+      oServer._cServer__aoConnectionThreads.append(oThread);
+      with patch.object(cThread, "foGetCurrent", return_value = oThread):
+        try:
+          oServer._cServer__fConnectionThread(oConnection);
+        except Exception as oException:
+          assert bRaiseExceptions, oException;
+          assert oException is oError, repr(oException);
+          oTraceback = oException.__traceback__;
+          asFunctionNames = [];
+          while oTraceback:
+            asFunctionNames.append(oTraceback.tb_frame.f_code.co_name);
+            oTraceback = oTraceback.tb_next;
+          assert "ftxRaise" in asFunctionNames, asFunctionNames;
+        else:
+          assert not bRaiseExceptions, "Expected the request handler exception";
+      assert aoCallbackExceptions == [oError], aoCallbackExceptions;
+      oConnection.fSendResponse.assert_called_once();
+      oResponse = oConnection.fSendResponse.call_args.args[0];
+      assert oResponse.uStatusCode == 500, oResponse;
+      assert oResponse.sbBody == b"Internal Server Error", oResponse.sbBody;
+      oConnection.fEndTransaction.assert_called_once();
+      oConnection.fTerminate.assert_called_once();
+    finally:
+      oServer.fStop();
+      assert oServer.fbWait(5), "cServer did not stop";
+
+  for bRaiseExceptions in (False, True):
+    oError = ValueError("request handler failed");
+    aoCallbackExceptions = [];
+    aoThreadExceptions = [];
+    oThreadFinished = threading.Event();
+    def ftxRaise(oServer, oConnection, oRequest):
+      raise oError;
+    oServer = cServer(
+      ftxRaise,
+      sbzHost = b"127.0.0.1",
+      uzPortNumber = 0,
+      bRaiseExceptionsInRequestHandler = bRaiseExceptions,
+    );
+    try:
+      oServer.fAddCallback(
+        "exception in request handler",
+        lambda oSender, *, oException: aoCallbackExceptions.append(oException),
+      );
+      fConnectionThread = oServer._cServer__fConnectionThread;
+      def fCaptureConnectionThread(oConnection):
+        try:
+          fConnectionThread(oConnection);
+        except Exception as oException:
+          aoThreadExceptions.append(oException);
+        finally:
+          oThreadFinished.set();
+      with patch.object(oServer, "_cServer__fConnectionThread", fCaptureConnectionThread):
+        oClient = http.client.HTTPConnection("127.0.0.1", oServer.uPortNumber, timeout = 5);
+        try:
+          oClient.request("GET", "/", headers = {"Connection": "close"});
+          oResponse = oClient.getresponse();
+          assert oResponse.status == 500, oResponse.status;
+          assert oResponse.read() == b"Internal Server Error";
+        finally:
+          oClient.close();
+        assert oThreadFinished.wait(5), "Connection thread did not finish";
+      assert aoCallbackExceptions == [oError], aoCallbackExceptions;
+      assert aoThreadExceptions == ([oError] if bRaiseExceptions else []), aoThreadExceptions;
+    finally:
+      oServer.fStop();
+      assert oServer.fbWait(5), "cServer did not stop";
 
 def ftxBadRequestHandler(
   oHTTPServer,
